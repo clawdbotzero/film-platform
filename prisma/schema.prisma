@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String?
+  image         String?
+  role          String    @default("ORGANIZER")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  organizedFilms Film[]   @relation("FilmOrganizer")
+  accounts       Account[]
+  sessions       Session[]
+  locations      Location[]
+
+  @@map("users")
+}
+
+model Film {
+  id            String    @id @default(cuid())
+  title         String
+  description   String
+  duration      Int
+  genre         String
+  language      String
+  director      String
+  year          Int
+  trailerUrl    String?
+  posterUrl     String?
+  status        String    @default("APPROVED")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  organizerId   String
+  organizer     User      @relation("FilmOrganizer", fields: [organizerId], references: [id])
+  screenings    Screening[]
+
+  @@map("films")
+}
+
+model Location {
+  id            String    @id @default(cuid())
+  name          String
+  city          String
+  state         String?
+  country       String    @default("India")
+  address       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  adminId       String?
+  admin         User?     @relation(fields: [adminId], references: [id])
+  screeningPlaces ScreeningPlace[]
+  screenings    Screening[]
+
+  @@map("locations")
+}
+
+model ScreeningPlace {
+  id            String    @id @default(cuid())
+  name          String
+  locationId    String
+  capacity      Int       @default(50)
+  address       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  location      Location  @relation(fields: [locationId], references: [id])
+  screenings    Screening[]
+
+  @@map("screening_places")
+}
+
+model Screening {
+  id            String    @id @default(cuid())
+  filmId        String
+  locationId    String
+  screeningPlaceId String
+  
+  startTime     DateTime
+  endTime       DateTime
+  status        String    @default("SCHEDULED")
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  film          Film      @relation(fields: [filmId], references: [id])
+  location      Location  @relation(fields: [locationId], references: [id])
+  screeningPlace ScreeningPlace @relation(fields: [screeningPlaceId], references: [id])
+  tickets       Ticket[]
+
+  @@unique([screeningPlaceId, startTime])
+  @@map("screenings")
+}
+
+model Ticket {
+  id            String    @id @default(cuid())
+  ticketNumber  String    @unique
+  
+  attendeeName  String
+  attendeeEmail String
+  screeningId   String
+  
+  qrCode        String    @unique
+  status        String    @default("VALID")
+  
+  bookedAt      DateTime  @default(now())
+  validatedAt   DateTime?
+  
+  // Relations
+  screening     Screening @relation(fields: [screeningId], references: [id])
+
+  @@index([screeningId])
+  @@index([qrCode])
+  @@map("tickets")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
